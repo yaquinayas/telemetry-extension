@@ -109,7 +109,50 @@ chrome.runtime.onMessage.addListener(
     }
   }
 )
+//configura los segundos de espera para validar si existe actividad
+chrome.idle.setDetectionInterval(30)
 
+chrome.idle.onStateChanged.addListener(
+
+  (newState) => {
+
+    console.log(
+
+      "[Telemetry] Idle state",
+
+      newState
+
+    )
+
+    if (newState === "idle") {
+
+      addEvent({
+
+        occurred_at: new Date().toISOString(),
+
+        event_type: "IDLE_STARTED",
+
+        application_name: CONFIG.applicationName
+
+      })
+
+    } else if (newState === "active") {
+
+      addEvent({
+
+        occurred_at: new Date().toISOString(),
+
+        event_type: "IDLE_ENDED",
+
+        application_name: CONFIG.applicationName
+
+      })
+
+    }
+
+  }
+
+)
 
 async function flushEvents() {
 
