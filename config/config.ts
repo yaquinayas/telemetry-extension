@@ -1,11 +1,20 @@
 export const CONFIG = {
-  apiBaseUrl: "http://localhost:8083",
 
-  teacherId: "550e8400-e29b-41d4-a716-446655440000",
+  authApiBaseUrl:
+    "http://localhost:8080",
 
-  sessionId: "d30c71cf-10f1-47e0-a8d6-59b5e4471fc4",
+  telemetryApiBaseUrl:
+    "http://localhost:8083",
 
-  applicationName: "Chrome",
+  telemetryDefinitionId:
+    "2f369e6c-81e9-4135-bac3-9730d14920b5",
 
-  flushIntervalMs: 10000
+  applicationName:
+    "Chrome",
+
+  platform:
+    "MacOS",
+
+  flushIntervalMs:
+    10000
 }

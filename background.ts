@@ -1,6 +1,9 @@
 import { CONFIG } from "./config/config"
 import { sendBatch } from "./api/telemetry-api"
-
+import {
+  initializeSession
+} from "./telemetry/session-manager"
+import { getAuth } from "./auth/auth-storage"
 import type { TelemetryEvent } from "./models/telemetry-event"
 
 const buffer: TelemetryEvent[] = []
@@ -75,6 +78,38 @@ chrome.tabs.onUpdated.addListener(
     )
   }
 )
+chrome.runtime.onMessage.addListener(
+  async (message) => {
+
+    if (
+      message.type === "AUTHENTICATED"
+    ) {
+
+      try {
+
+        console.log(
+          "[Telemetry] User authenticated"
+        )
+
+        const sessionId =
+          await initializeSession()
+
+        console.log(
+          "[Telemetry] Session initialized",
+          sessionId
+        )
+
+      } catch (error) {
+
+        console.error(
+          "[Telemetry] Session init failed",
+          error
+        )
+      }
+    }
+  }
+)
+
 
 async function flushEvents() {
 
@@ -86,9 +121,30 @@ async function flushEvents() {
 
   try {
 
+    console.log(
+      "chrome.storage",
+      chrome.storage
+    )
+
+    console.log(
+      "chrome.storage.local",
+      chrome.storage?.local
+    )
+
+    const auth = await getAuth()
+    console.log("Flushing events", events, "Auth:", auth)
+    if (!auth) {
+
+      return
+
+    }
+
     await sendBatch({
-      teacher_id: CONFIG.teacherId,
+
+      teacher_id: auth.teacherId,
+
       events
+
     })
 
     buffer.length = 0
@@ -106,7 +162,28 @@ async function flushEvents() {
   }
 }
 
+async function bootstrap() {
+
+  const auth =
+    await getAuth()
+
+  if (!auth) {
+
+    console.log(
+      "[Telemetry] Waiting login"
+    )
+
+    return
+  }
+
+  await initializeSession()
+}
+
+
+bootstrap()
+
 setInterval(
   flushEvents,
   CONFIG.flushIntervalMs
 )
+
