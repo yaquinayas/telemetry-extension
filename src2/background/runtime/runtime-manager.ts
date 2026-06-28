@@ -43,7 +43,7 @@ export class RuntimeManager {
     }
 
     private registerListeners(): void {
-
+        console.log("[Background] Registrando listener...");
         chrome.runtime.onMessage.addListener(
             
             (message) => {
@@ -75,6 +75,7 @@ export class RuntimeManager {
             }
 
         );
+        console.log("[Background] Listener registrado");
 
     }
 
