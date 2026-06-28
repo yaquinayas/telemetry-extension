@@ -1,0 +1,1 @@
+export const TRACKING_FLUSH_INTERVAL = 30_000;

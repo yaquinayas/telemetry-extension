@@ -1,0 +1,24 @@
+.dashboard {
+    padding: 16px;
+}
+
+.dashboard h2 {
+    margin-bottom: 16px;
+}
+
+.dashboard-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+}
+
+.dashboard-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.dashboard-row:last-child {
+    margin-bottom: 0;
+}
