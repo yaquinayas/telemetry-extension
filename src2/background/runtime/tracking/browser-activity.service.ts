@@ -2,17 +2,19 @@ import browser from "webextension-polyfill";
 
 export interface BrowserActivity {
 
-    type: "TAB_CHANGED" | "URL_CHANGED" | "IDLE";
+    event_type: "TAB_CHANGED" | "URL_CHANGED" | "IDLE";
 
-    timestamp: string;
+    occurred_at: string;
 
     tabId?: number;
 
     url?: string;
 
-    title?: string;
+    domain?: string;
 
     idleState?: browser.Idle.IdleState;
+
+    application_name?: string;
 
 }
 
@@ -71,24 +73,34 @@ export class BrowserActivityService {
     }
 
     private onTabActivated = async (
-        activeInfo: browser.Tabs.OnActivatedActiveInfoType
+        activeInfo: browser.Tabs.OnActivatedActiveInfooccurred_at
     ) => {
-
+        
         const tab = await browser.tabs.get(activeInfo.tabId);
 
         this.lastUrls.set(activeInfo.tabId, tab.url ?? "");
-
-        this.onActivity({
-
-            type: "TAB_CHANGED",
-
-            timestamp: new Date().toISOString(),
+        console.log("[BrowserActivity] TAB_CHANGED", {
 
             tabId: tab.id,
 
             url: tab.url,
 
-            title: tab.title
+            domain: tab.title
+
+        });
+        this.onActivity({
+
+            event_type: "TAB_CHANGED",
+
+            occurred_at: new Date().toISOString(),
+
+            tabId: tab.id,
+
+            url: tab.url,
+
+            domain: tab.title,
+
+            application_name: "Chrome"
 
         });
 
@@ -111,18 +123,28 @@ export class BrowserActivityService {
         }
 
         this.lastUrls.set(tabId, changeInfo.url);
-
-        this.onActivity({
-
-            type: "URL_CHANGED",
-
-            timestamp: new Date().toISOString(),
+        console.log("[BrowserActivity] URL_CHANGED", {
 
             tabId,
 
             url: changeInfo.url,
 
-            title: tab.title
+            domain: tab.title
+
+        });
+        this.onActivity({
+
+            event_type: "URL_CHANGED",
+
+            occurred_at: new Date().toISOString(),
+
+            tabId,
+
+            url: changeInfo.url,
+
+            domain: tab.title,
+
+            application_name: "Chrome"
 
         });
 
@@ -131,14 +153,16 @@ export class BrowserActivityService {
     private onIdleChanged = (
         state: browser.Idle.IdleState
     ) => {
-
+        console.log("[BrowserActivity] IDLE", state);
         this.onActivity({
 
-            type: "IDLE",
+            event_type: state,
 
-            timestamp: new Date().toISOString(),
+            occurred_at: new Date().toISOString(),
 
-            idleState: state
+            idleState: state,
+
+            application_name: "Chrome"
 
         });
 

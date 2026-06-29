@@ -10,7 +10,7 @@ export class ActivityTrackingApi {
         token: string,
         request: unknown
     ): Promise<any> {
-
+        console.log("iniciando sesion");
         return this.api.post(
             "/telemetry_sessions/start",
             request,
@@ -24,7 +24,8 @@ export class ActivityTrackingApi {
         telemetrySessionId: string,
         request: unknown
     ): Promise<void> {
-
+        console.log("[HTTP] POST /events");
+        console.log(request);
         await this.api.post(
             `/telemetry_sessions/${telemetrySessionId}/events/batch`,
             request,

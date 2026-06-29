@@ -61,7 +61,7 @@ export class BackendApi {
         if (!response.ok) {
 
             const message = await response.text();
-
+            console.error("[HTTP ERROR BODY]", message);
             throw new Error(
                 `${response.status} ${message}`
             );

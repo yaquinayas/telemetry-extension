@@ -7,7 +7,7 @@ import { FlushScheduler } from "./flush-scheduler";
 
 import { ActivityTrackingApi } from "../../../infrastructure/backend/activity-tracking-api";
 
-const FLUSH_INTERVAL = 30_000;
+const FLUSH_INTERVAL = 15_000;
 
 export class TrackingManager {
 
@@ -15,8 +15,7 @@ export class TrackingManager {
 
     private readonly scheduler = new FlushScheduler();
 
-    private readonly browserActivityService =
-        new BrowserActivityService(this.onActivity);
+    private readonly browserActivityService : BrowserActivityService;
 
     private tracking = false;
 
@@ -26,9 +25,15 @@ export class TrackingManager {
 
     private teacherId: string | null = null;
     
+    private applicationName: string | null = null;
+
+
     constructor(
         private readonly activityTrackingApi: ActivityTrackingApi
-    ) { }
+    ) {
+        this.browserActivityService = 
+            new BrowserActivityService(this.onActivity);
+    }
 
     async start(
         token: string,
@@ -54,12 +59,12 @@ export class TrackingManager {
             }
         );
 
-        this.telemetrySessionId = response.id;
-
+        this.telemetrySessionId = response.session_id;
+        console.info("Id sesion" + this.telemetrySessionId);
         this.browserActivityService.start();
 
         this.tracking = true;
-
+        this.applicationName = "Chrome";
         console.info("[Tracking] Started");
 
     }
@@ -99,13 +104,13 @@ export class TrackingManager {
     private onActivity = (
         activity: BrowserActivity
     ): void => {
-
+        console.log("[Tracking] Evento recibido", activity);
         this.buffer.add(activity);
-
+        console.log("[Tracking] Evento agregado al buffer");
         this.scheduler.schedule(
             FLUSH_INTERVAL,
             async () => {
-
+                console.log("[Tracking] Scheduler disparó flush");
                 await this.flush();
 
             }
@@ -123,8 +128,8 @@ export class TrackingManager {
             async () => {
 
                 await this.flush(
-                    token,
-                    teacherId
+                    //token,
+                    //teacherId
                 );
 
             }
@@ -133,7 +138,13 @@ export class TrackingManager {
     }
 
     private async flush(): Promise<void> {
+        console.log("========== FLUSH ==========");
 
+        console.log("telemetrySessionId:", this.telemetrySessionId);
+
+        console.log("token:", !!this.token);
+
+        console.log("teacherId:", this.teacherId);
         if (!this.telemetrySessionId) {
             return;
         }
@@ -151,7 +162,7 @@ export class TrackingManager {
         if (events.length === 0) {
             return;
         }
-
+        console.log("[Tracking] Enviando batch al backend");
         await this.activityTrackingApi.sendBatch(
             this.token,
             this.telemetrySessionId,
