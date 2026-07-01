@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PasswordInput from "./password-input";
 import { container } from "../../../infrastructure/container/popup-container";
-
+import { NAME_APP } from "../../../config/config";
 export default function LoginForm() {
 
     const [email, setEmail] = useState("");
@@ -59,10 +59,15 @@ export default function LoginForm() {
     }
 
     return (
-
+        
         <form onSubmit={handleSubmit}>
+            <div className="header-ext">
+                <h2>{NAME_APP}</h2>
+                <div className="img">
 
-            <h2>Iniciar sesión</h2>
+                </div>
+            </div>
+            <h3>Iniciar sesión</h3>
 
             <div>
 
@@ -84,7 +89,7 @@ export default function LoginForm() {
             <div>
 
                 <label htmlFor="password">
-                    Contraseña
+                    
                 </label>
 
                 <PasswordInput

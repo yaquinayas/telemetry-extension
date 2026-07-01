@@ -1,8 +1,7 @@
 
 export enum RuntimeMessageType {
     LOGIN_SUCCESS = "LOGIN_SUCCESS",
-    LOGOUT = "LOGOUT",
-    TELEMETRY_DEFINITION_ID = "2f369e6c-81e9-4135-bac3-9730d14920b5"
+    LOGOUT = "LOGOUT"
 }
 
 export interface LoginSuccessMessage {

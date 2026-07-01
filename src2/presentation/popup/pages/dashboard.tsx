@@ -2,7 +2,7 @@ import { useState } from "react";
 import "../styles/dashboard.css";
 import type { AuthSession } from "../../../core/auth/models/auth-session";
 import { container } from "../../../infrastructure/container/popup-container";
-
+import { NAME_APP } from "../../../config/config";
 interface DashboardPageProps {
     session: AuthSession;
 }
@@ -32,15 +32,17 @@ export default function DashboardPage({
     return (
 
         <div className="dashboard">
+            <div className="header-ext">
+                <h2>{NAME_APP}</h2>
+                <div className="img">
 
-            <h2>Bienvenido</h2>
+                </div>
+            </div>
+            <h3>Bienvenido</h3>
 
             <div className="dashboard-card">
 
-                <div className="dashboard-row">
-                    <strong>Nombre:</strong>
-                    <span>{session.teacherId}</span>
-                </div>
+                
 
                 <div className="dashboard-row">
                     <strong>Correo:</strong>

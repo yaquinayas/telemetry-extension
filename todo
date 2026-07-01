@@ -1,0 +1,8 @@
+centralizar constantes (intervalo de envio, url servicios, tiempo de inactividad)
+ajustar vista de login para que se vea el password
+cambiar nombre de idle y active
+validar comportamiento de version full
+validar si persiste sesión al cerrar navegador
+validar el posible otro navegador
+
+validar que cuando se recompila no esta enviando los eventos

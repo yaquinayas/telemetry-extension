@@ -10,6 +10,8 @@ import { TrackingManager } from "../../background/runtime/tracking/tracking-mana
 
 import { RuntimeManager } from "../../background/runtime/runtime-manager";
 
+import { TRACK_BACKEND } from "../../config/config"
+
 export class BackgroundContainer {
 
     public readonly browserStorage;
@@ -31,7 +33,7 @@ export class BackgroundContainer {
         this.browserStorage = browser.storage;
 
         this.backendApi = new BackendApi(
-            "http://localhost:8083"
+            TRACK_BACKEND
         );
 
         this.activityTrackingApi =

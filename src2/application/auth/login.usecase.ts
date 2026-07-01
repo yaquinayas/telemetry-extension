@@ -4,6 +4,7 @@ import type {
 } from "../../core/auth/repositories/auth.repository";
 import { RuntimeMessageType } from "../../shared/runtime/messages";
 import { ApplicationState } from "../../background/application-state";
+import { TELEMETRY_DEFINITION_ID } from "../../config/config"
 
 export class LoginUseCase {
 
@@ -34,7 +35,7 @@ export class LoginUseCase {
 
                 teacherId: session.teacherId,
 
-                telemetryDefinitionId: RuntimeMessageType.TELEMETRY_DEFINITION_ID
+                telemetryDefinitionId: TELEMETRY_DEFINITION_ID
 
             },
 

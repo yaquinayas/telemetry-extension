@@ -9,6 +9,7 @@ import { AuthRepositoryImpl } from "../backend/repositories/auth.repository.impl
 import { LoginUseCase } from "../../application/auth/login.usecase";
 import { LogoutUseCase } from "../../application/auth/logout.usecase";
 import { GetCurrentSessionUseCase } from "../../application/session/get-current-session.usecase";
+import { AUTH_BACKEND } from "../../config/config";
 
 export class PopupContainer {
 
@@ -33,7 +34,7 @@ export class PopupContainer {
         this.browserStorage = browser.storage;
 
         this.backendApi = new BackendApi(
-            "http://localhost:8080"
+            AUTH_BACKEND
         );
 
         this.applicationState = new ApplicationState();

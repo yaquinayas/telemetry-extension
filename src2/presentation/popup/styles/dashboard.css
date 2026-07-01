@@ -3,9 +3,24 @@
 }
 
 .dashboard h2 {
-    margin-bottom: 16px;
+    color: #1a1a2e;
+    font-size: 1.8rem;
+    font-weight: 700;
+    text-align: left;
+    margin: 0 0 1.5rem 0;
+    letter-spacing: -0.5px;
 }
-
+.dashboard h3{
+    color: #1a1a2e;
+    font-size: 1.4rem;
+    font-weight: 500;
+    text-align: center;
+    margin: 0 0 1.5rem 0;
+    letter-spacing: -0.5px;
+}
+strong, span {
+    font-size: 0.9rem;
+}
 .dashboard-card {
     border: 1px solid #ddd;
     border-radius: 8px;
@@ -21,4 +36,39 @@
 
 .dashboard-row:last-child {
     margin-bottom: 0;
+}
+
+
+
+/* Botón de enviar */
+.dashboard button {
+    width: 100%;
+    padding: 0.8rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: 0.5rem;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
 }

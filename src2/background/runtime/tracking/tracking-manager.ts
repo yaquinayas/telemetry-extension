@@ -7,7 +7,7 @@ import { FlushScheduler } from "./flush-scheduler";
 
 import { ActivityTrackingApi } from "../../../infrastructure/backend/activity-tracking-api";
 
-const FLUSH_INTERVAL = 15_000;
+import {FLUSH_INTERVAL} from "../../../config/config";
 
 export class TrackingManager {
 

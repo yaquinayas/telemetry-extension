@@ -1,5 +1,5 @@
 import browser from "webextension-polyfill";
-
+import {IDLE_DETECTION_INTERVAL} from "../../../config/config";
 export interface BrowserActivity {
 
     event_type: "TAB_CHANGED" | "URL_CHANGED" | "IDLE";
@@ -34,7 +34,7 @@ export class BrowserActivityService {
             return;
         }
 
-        browser.idle.setDetectionInterval(15);
+        browser.idle.setDetectionInterval(IDLE_DETECTION_INTERVAL);
 
         browser.tabs.onActivated.addListener(this.onTabActivated);
 

@@ -1,0 +1,211 @@
+
+.container {
+    width: 38em;
+    max-width: 97vw;
+    margin: 0 auto;
+}
+/* Contenedor principal del formulario */
+form {
+    
+    padding: 2rem;
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto;
+    animation: slideUp 0.3s ease-out;
+}
+
+/* Animación de entrada */
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Título */
+h2 {
+    color: #1a1a2e;
+    font-size: 1.8rem;
+    font-weight: 700;
+    text-align: left;
+    margin: 0 0 1.5rem 0;
+    letter-spacing: -0.5px;
+}
+h3 {
+    color: #1a1a2e;
+    font-size: 1.4rem;
+    font-weight: 500;
+    text-align: center;
+    margin: 0 0 1.5rem 0;
+    letter-spacing: -0.5px;
+}
+
+/* Grupos de campos */
+form > div {
+    margin-bottom: 1.25rem;
+}
+
+/* Etiquetas */
+label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #2d3748;
+    margin-bottom: 0.4rem;
+}
+.header-ext{
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.img{
+    width: 60px;
+    height: 60px;
+    background-image: url('../assets/images/LogoUnicauca.webp');
+    background-size: cover;
+    background-position: center;
+}
+
+/* Inputs de texto */
+input[type="email"],input[type="text"],
+input[type="password"] {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f7fafc;
+    transition: all 0.2s ease;
+    outline: none;
+    box-sizing: border-box;
+}
+
+input[type="email"]:focus,
+input[type="password"]:focus {
+    border-color: #4299e1;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.15);
+}
+
+input[type="email"]:disabled,
+input[type="password"]:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: #edf2f7;
+}
+
+/* Selecciona el botón que está inmediatamente después del input con id password */
+#password + button {
+   border:none;
+   border-radius: 8px;
+   font-size:2em;
+}
+
+/* Mensaje de error */
+form > div:not(:has(input)) {
+    margin-bottom: 0;
+}
+
+div[style*="color: red"] {
+    background: #fed7d7;
+    color: #c53030 !important;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    margin-top: 0.5rem !important;
+    border: 1px solid #feb2b2;
+    font-weight: 500;
+}
+
+/* Botón de enviar */
+button[type="submit"] {
+    width: 100%;
+    padding: 0.8rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: 0.5rem;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+button[type="submit"]:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+button[type="submit"]:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+button[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Estilos para el componente PasswordInput */
+.password-input-wrapper {
+    position: relative;
+}
+
+.password-input-wrapper input {
+    padding-right: 3rem;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #a0aec0;
+    padding: 0.25rem;
+    font-size: 1.1rem;
+}
+
+.password-toggle:hover {
+    color: #4a5568;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    form {
+        padding: 1.5rem;
+        margin: 1rem;
+        border-radius: 12px;
+    }
+    
+    h2 {
+        font-size: 1.5rem;
+    }
+}
+
+/* Opcional: Estilo para el popup overlay */
+.popup-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 1rem;
+}
