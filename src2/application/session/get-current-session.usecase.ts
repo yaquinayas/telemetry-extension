@@ -1,11 +1,11 @@
 import type { AuthSession } from "../../core/auth/models/auth-session";
 import type { AuthRepository } from "../auth/ports/auth.repository";
-import { ApplicationStateManager } from "../../background/application-state";
+import { ApplicationState } from "../../background/application-state";
 
 export class GetCurrentSessionUseCase {
   constructor(
     private readonly authRepository: AuthRepository,
-    private readonly applicationState: ApplicationStateManager
+    private readonly applicationState: ApplicationState
   ) {}
 
   async execute(): Promise<AuthSession | null> {

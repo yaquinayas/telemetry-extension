@@ -11,6 +11,7 @@ import { TrackingManager } from "../../background/runtime/tracking/tracking-mana
 import { RuntimeManager } from "../../background/runtime/runtime-manager";
 
 import { TRACK_BACKEND } from "../../config/config"
+import type { AuthRepositoryImpl } from "../backend/repositories/auth.repository.impl";
 
 export class BackgroundContainer {
 
@@ -25,6 +26,8 @@ export class BackgroundContainer {
     public readonly trackingManager: TrackingManager;
 
     public readonly runtimeManager: RuntimeManager;
+
+    public readonly authRepo: AuthRepositoryImpl;
 
     constructor() {
 
@@ -51,7 +54,8 @@ export class BackgroundContainer {
 
         this.runtimeManager =
             new RuntimeManager(
-                this.trackingManager
+                this.trackingManager,
+                this.browserStorage
             );
 
     }

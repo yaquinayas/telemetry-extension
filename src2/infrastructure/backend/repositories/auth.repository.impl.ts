@@ -40,13 +40,13 @@ export class AuthRepositoryImpl implements AuthRepository {
     async saveSession(
         session: AuthSession
     ): Promise<void> {
-
+        console.info("guardada sesion");
         await this.storage.set({
             session
         });
 
     }
-
+//VALIDAR ESTA FUNCION
     async getCurrentSession(): Promise<AuthSession | null> {
 
         const result =

@@ -1,13 +1,19 @@
+import type { AuthSession } from "../../core/auth/models/auth-session";
+import type { ChromeStorage } from "../../infrastructure/browser/chrome/chrome-storage";
 import {RuntimeMessageType} from "../../shared/runtime/messages";
 import { TrackingManager } from "./tracking/tracking-manager";
+import { TELEMETRY_DEFINITION_ID } from "../../config/config";
+import { ApplicationState } from "../application-state";
+import { AuthRepositoryImpl } from "../../infrastructure/backend/repositories/auth.repository.impl";
+
 export class RuntimeManager {
     
     private started = false;
 
     constructor(
 
-        private readonly trackingManager: TrackingManager
-
+        private readonly trackingManager: TrackingManager,
+        private readonly storage: ChromeStorage,
     ) {}
 
     async start(): Promise<void> {
@@ -19,7 +25,20 @@ export class RuntimeManager {
         this.started = true;
 
         this.registerListeners();
-
+        //validacion de session activa
+        const session = await this.storage.get<AuthSession>("session");
+        console.log("session guardada: ",  session);
+        console.log("typeof get session", typeof session);
+        console.log("teacher id: ", session.session.teacherId);
+        
+        if(session){
+            
+            await this.trackingManager.start(
+                session.session.accessToken,
+                session.session.teacherId,
+                TELEMETRY_DEFINITION_ID
+            )
+        } ;
         console.info("[Runtime] Started");
 
     }
@@ -78,5 +97,7 @@ export class RuntimeManager {
         console.log("[Background] Listener registrado");
 
     }
+
+   
 
 }
