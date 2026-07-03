@@ -85,7 +85,7 @@ export class BrowserActivityService {
 
             url: tab.url,
 
-            domain: tab.title
+            domain: new URL(tab.url).hostname
 
         });
         this.onActivity({
@@ -98,7 +98,7 @@ export class BrowserActivityService {
 
             url: tab.url,
 
-            domain: tab.title,
+            domain: new URL(tab.url).hostname,
 
             application_name: "Chrome"
 
@@ -129,7 +129,7 @@ export class BrowserActivityService {
 
             url: changeInfo.url,
 
-            domain: tab.title
+            domain: new URL(tab.url).hostname,
 
         });
         this.onActivity({
@@ -142,7 +142,7 @@ export class BrowserActivityService {
 
             url: changeInfo.url,
 
-            domain: tab.title,
+            domain: new URL(tab.url).hostname,
 
             application_name: "Chrome"
 
@@ -156,7 +156,7 @@ export class BrowserActivityService {
         console.log("[BrowserActivity] IDLE", state);
         this.onActivity({
 
-            event_type: state,
+            event_type: state.toUpperCase(),
 
             occurred_at: new Date().toISOString(),
 
