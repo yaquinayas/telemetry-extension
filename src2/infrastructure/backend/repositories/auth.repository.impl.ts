@@ -57,9 +57,9 @@ export class AuthRepositoryImpl implements AuthRepository {
     }
 
     async clearSession(): Promise<void> {
-
+        console.log("removiendo sesion");
         await this.storage.remove("session");
-
+        
     }
 
     private buildSession(

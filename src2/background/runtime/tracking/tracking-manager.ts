@@ -45,7 +45,7 @@ export class TrackingManager {
             return;
         }
         this.token = token;
-        this.teacherId = teacherId;
+        this.teacherId = teacherId; //telemetryDefinitionId nose requiere en el backend
         const response = await this.activityTrackingApi.startSession(
             token,
             {
@@ -70,26 +70,38 @@ export class TrackingManager {
     }
 
     async stop(
-        token: string
+        token: string,
+        teacherId: string,
+        telemetryDefinitionId: string
     ): Promise<void> {
 
         if (!this.tracking) {
             return;
         }
-
+        
         await this.flush();
-
+        console.log("telemetrySessionId...",this.telemetrySessionId);
+        console.log("teacherid..",this.teacherId);
         if (this.telemetrySessionId) {
 
             await this.activityTrackingApi.completeSession(
                 token,
-                this.telemetrySessionId
+                this.telemetrySessionId,
+                {
+                    teacher_id: this.teacherId,
+                    telemetry_definition_id: telemetryDefinitionId,
+                    source: "Browser",
+                    context: {
+                        platform: navigator.platform,
+                        application: "Chrome"
+                    }
+                }
             );
 
         }
-
+        console.log("Deteniendo browser");
         this.browserActivityService.stop();
-
+        console.log("Detenido browser");
         this.scheduler.cancel();
 
         this.tracking = false;

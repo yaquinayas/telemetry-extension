@@ -10,7 +10,7 @@ export class LogoutUseCase {
     ) { }
 
     async execute(): Promise<void> {
-
+        
         await this.authRepository.logout();
 
         this.applicationState.logout();

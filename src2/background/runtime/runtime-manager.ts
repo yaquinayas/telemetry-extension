@@ -29,8 +29,9 @@ export class RuntimeManager {
         const session = await this.storage.get<AuthSession>("session");
         console.log("session guardada: ",  session);
         console.log("typeof get session", typeof session);
+        if(session?.session?.teacherId === undefined){return}
+
         console.log("teacher id: ", session.session.teacherId);
-        
         if(session){
             
             await this.trackingManager.start(
@@ -44,13 +45,17 @@ export class RuntimeManager {
     }
 
     async stop(): Promise<void> {
-
+        const session = await this.storage.get<AuthSession>("session");
         if (!this.started) {
             return;
         }
 
         this.started = false;
-
+        this.trackingManager.stop(
+            session.session.accessToken,
+            session.session.teacherId,
+            TELEMETRY_DEFINITION_ID
+        );
         console.info("[Runtime] Stopped");
 
     }
@@ -85,7 +90,11 @@ export class RuntimeManager {
 
                     case RuntimeMessageType.LOGOUT:
 
-                        void this.trackingManager.stop(message.token);
+                        void this.trackingManager.stop(
+                            message.token,
+                            message.teacherId,
+                            message.telemetryDefinitionId
+                        );
 
                         break;
 
@@ -96,8 +105,6 @@ export class RuntimeManager {
         );
         console.log("[Background] Listener registrado");
 
-    }
-
-   
+    }   
 
 }

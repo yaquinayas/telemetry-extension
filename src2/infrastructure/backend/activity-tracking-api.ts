@@ -36,12 +36,13 @@ export class ActivityTrackingApi {
 
     async completeSession(
         token: string,
-        telemetrySessionId: string
+        telemetrySessionId: string,
+        request: unknown
     ): Promise<void> {
 
         await this.api.post(
             `/telemetry_sessions/${telemetrySessionId}/complete`,
-            {},
+            request,
             token
         );
 
