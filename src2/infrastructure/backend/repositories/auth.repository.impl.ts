@@ -6,12 +6,12 @@ import type {
 import type { AuthSession } from "../../../core/auth/models/auth-session";
 
 import { BackendApi } from "../backend-api";
+import { browserApi } from "../../browser/browser-api";
 
 export class AuthRepositoryImpl implements AuthRepository {
 
     constructor(
         private readonly backendApi: BackendApi,
-        private readonly storage: browser.storage.StorageArea
     ) { }
 
     async login(
@@ -41,24 +41,22 @@ export class AuthRepositoryImpl implements AuthRepository {
         session: AuthSession
     ): Promise<void> {
         console.info("guardada sesion");
-        await this.storage.set({
-            session
-        });
+        await browserApi.storage.set("session", session);
 
     }
 //VALIDAR ESTA FUNCION
     async getCurrentSession(): Promise<AuthSession | null> {
 
         const result =
-            await this.storage.get("session");
+            await browserApi.storage.get("session");
 
-        return result.session ?? null;
+        return (result as AuthSession) ?? null;
 
     }
 
     async clearSession(): Promise<void> {
         console.log("removiendo sesion");
-        await this.storage.remove("session");
+        await browserApi.storage.remove("session");
         
     }
 

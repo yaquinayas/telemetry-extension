@@ -1,15 +1,15 @@
-centralizar constantes (intervalo de envio, url servicios, tiempo de inactividad)
-ajustar vista de login para que se vea el password
+✓ centralizar constantes (intervalo de envio, url servicios, tiempo de inactividad)
+✓ ajustar vista de login para que se vea el password
 
-cambiar nombre de idle y active
-validar comportamiento de version full
-validar si persiste sesión al cerrar navegador
+✓ cambiar nombre de idle y active
+✓ validar comportamiento de version full
+✓ validar si persiste sesión al cerrar navegador
 validar el posible otro navegador
 
-validar que cuando se recompila no esta enviando los eventos
+✓ validar que cuando se recompila no esta enviando los eventos
 
 escenarios
--login, logout
+✓ login, logout
 - suspender equipo, apagar equipo, reiniciar.
 - Validar cuando se cierra y abre el navegador para que arranque la ext
 
@@ -19,4 +19,6 @@ getCurrentSession no está funcionando
 Arranca a enviar eventos con session persistente
 pero ahora sigue guardando eventos aunque haya cerrado sesión
 
-validar longitud de urls para guardar en bd 255
+✓ validar longitud de urls para guardar en bd 255
+
+Actualizar parámetros y pasar a producción versión

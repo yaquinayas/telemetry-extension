@@ -83,9 +83,7 @@ export class BrowserActivityService {
 
             tabId: tab.id,
 
-            url: tab.url,
-
-            domain: new URL(tab.url).hostname
+            url: tab.url
 
         });
         this.onActivity({
@@ -98,7 +96,7 @@ export class BrowserActivityService {
 
             url: tab.url,
 
-            domain: new URL(tab.url).hostname,
+            domain: tab.url ? new URL(tab.url).hostname: "newtab",
 
             application_name: "Chrome"
 

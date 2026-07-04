@@ -1,7 +1,5 @@
 import { ApplicationState } from "../../background/application-state";
 
-import { BrowserFactory } from "../browser/browser-factory";
-
 import { BackendApi } from "../backend/backend-api";
 
 import { AuthRepositoryImpl } from "../backend/repositories/auth.repository.impl";
@@ -29,10 +27,6 @@ export class PopupContainer {
 
     constructor() {
 
-        const browser = BrowserFactory.create();
-
-        this.browserStorage = browser.storage;
-
         this.backendApi = new BackendApi(
             AUTH_BACKEND
         );
@@ -40,8 +34,7 @@ export class PopupContainer {
         this.applicationState = new ApplicationState();
 
         this.authRepository = new AuthRepositoryImpl(
-            this.backendApi,
-            this.browserStorage
+            this.backendApi
         );
 
         this.loginUseCase = new LoginUseCase(

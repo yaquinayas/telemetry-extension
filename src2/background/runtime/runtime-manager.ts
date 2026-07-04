@@ -1,5 +1,6 @@
 import type { AuthSession } from "../../core/auth/models/auth-session";
-import type { ChromeStorage } from "../../infrastructure/browser/chrome/chrome-storage";
+//import type { ChromeStorage } from "../../infrastructure/browser/chrome/chrome-storage";
+import { browserApi } from "../../infrastructure/browser/browser-api";
 import {RuntimeMessageType} from "../../shared/runtime/messages";
 import { TrackingManager } from "./tracking/tracking-manager";
 import { TELEMETRY_DEFINITION_ID } from "../../config/config";
@@ -13,8 +14,7 @@ export class RuntimeManager {
     constructor(
 
         private readonly trackingManager: TrackingManager,
-        private readonly storage: ChromeStorage,
-    ) {}
+        ) {}
 
     async start(): Promise<void> {
 
@@ -26,17 +26,17 @@ export class RuntimeManager {
 
         this.registerListeners();
         //validacion de session activa
-        const session = await this.storage.get<AuthSession>("session");
+        const session = await browserApi.storage.get<AuthSession>("session");
         console.log("session guardada: ",  session);
         console.log("typeof get session", typeof session);
-        if(session?.session?.teacherId === undefined){return}
+        if(session?.teacherId === undefined){return}
 
-        console.log("teacher id: ", session.session.teacherId);
+        console.log("teacher id: ", session.teacherId);
         if(session){
             
             await this.trackingManager.start(
-                session.session.accessToken,
-                session.session.teacherId,
+                session.accessToken,
+                session.teacherId,
                 TELEMETRY_DEFINITION_ID
             )
         } ;
@@ -45,15 +45,15 @@ export class RuntimeManager {
     }
 
     async stop(): Promise<void> {
-        const session = await this.storage.get<AuthSession>("session");
+        const session = await browserApi.storage.get<AuthSession>("session");
         if (!this.started) {
             return;
         }
 
         this.started = false;
         this.trackingManager.stop(
-            session.session.accessToken,
-            session.session.teacherId,
+            session.accessToken,
+            session.teacherId,
             TELEMETRY_DEFINITION_ID
         );
         console.info("[Runtime] Stopped");

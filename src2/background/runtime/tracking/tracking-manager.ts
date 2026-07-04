@@ -1,8 +1,6 @@
 import { ActivityBuffer } from "./activity-buffer";
-import {
-    BrowserActivity,
-    BrowserActivityService
-} from "./browser-activity.service";
+import { BrowserActivityService } from "./browser-activity.service";
+import type { BrowserActivity } from "./browser-activity.service";
 import { FlushScheduler } from "./flush-scheduler";
 
 import { ActivityTrackingApi } from "../../../infrastructure/backend/activity-tracking-api";
