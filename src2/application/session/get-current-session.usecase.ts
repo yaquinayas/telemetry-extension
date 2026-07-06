@@ -1,10 +1,9 @@
 import type { AuthSession } from "../../core/auth/models/auth-session";
-import type { AuthRepository } from "../auth/ports/auth.repository";
 import { ApplicationState } from "../../background/application-state";
 
 export class GetCurrentSessionUseCase {
   constructor(
-    private readonly authRepository: AuthRepository,
+    private readonly authRepository,
     private readonly applicationState: ApplicationState
   ) {}
 
@@ -18,7 +17,7 @@ export class GetCurrentSessionUseCase {
 
     // 2. Consultar el almacenamiento mediante el repositorio
     const storedSession = await this.authRepository.getCurrentSession();
-
+    console.log("hola current");
     // 3. Si existe, restaurar el estado en memoria
     if (storedSession) {
       this.applicationState.login(storedSession);

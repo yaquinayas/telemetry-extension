@@ -67,44 +67,39 @@ export class RuntimeManager {
     }
 
     private registerListeners(): void {
-        console.log("[Background] Registrando listener...");
-        chrome.runtime.onMessage.addListener(
-            
-            (message) => {
-                console.log("[Background] Mensaje recibido", message);
-                switch (message.type) {
 
-                    case RuntimeMessageType.LOGIN_SUCCESS:
+    console.log("[Background] Registrando listener...");
 
-                        void this.trackingManager.start(
+    browserApi.runtime.addOnMessageListener((message) => {
 
-                            message.token,
+        console.log("[Background] Mensaje recibido", message);
 
-                            message.teacherId,
+        switch (message.type) {
 
-                            message.telemetryDefinitionId
+            case RuntimeMessageType.LOGIN_SUCCESS:
 
-                        );
+                void this.trackingManager.start(
+                    message.token,
+                    message.teacherId,
+                    message.telemetryDefinitionId
+                );
 
-                        break;
+                break;
 
-                    case RuntimeMessageType.LOGOUT:
+            case RuntimeMessageType.LOGOUT:
 
-                        void this.trackingManager.stop(
-                            message.token,
-                            message.teacherId,
-                            message.telemetryDefinitionId
-                        );
+                void this.trackingManager.stop(
+                    message.token,
+                    message.teacherId,
+                    message.telemetryDefinitionId
+                );
 
-                        break;
+                break;
+        }
 
-                }
+    });
 
-            }
-
-        );
-        console.log("[Background] Listener registrado");
-
-    }   
+    console.log("[Background] Listener registrado");
+}
 
 }

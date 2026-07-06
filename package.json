@@ -30,6 +30,7 @@
       "idle",
       "storage",
       "tabs"
+      
     ],
     "host_permissions": [
       "http://localhost:8083/*",

@@ -3,7 +3,7 @@ import { ApplicationState } from "../../background/application-state";
 import { BackendApi } from "../backend/backend-api";
 
 import { AuthRepositoryImpl } from "../backend/repositories/auth.repository.impl";
-
+import { browserApi } from "../browser/browser-api";
 import { LoginUseCase } from "../../application/auth/login.usecase";
 import { LogoutUseCase } from "../../application/auth/logout.usecase";
 import { GetCurrentSessionUseCase } from "../../application/session/get-current-session.usecase";
@@ -11,7 +11,6 @@ import { AUTH_BACKEND } from "../../config/config";
 
 export class PopupContainer {
 
-    public readonly browserStorage;
 
     public readonly backendApi: BackendApi;
 
@@ -39,12 +38,14 @@ export class PopupContainer {
 
         this.loginUseCase = new LoginUseCase(
             this.authRepository,
-            this.applicationState
+            this.applicationState,
+            browserApi
         );
 
         this.logoutUseCase = new LogoutUseCase(
             this.authRepository,
-            this.applicationState
+            this.applicationState,
+            browserApi
         );
 
         this.getCurrentSessionUseCase =

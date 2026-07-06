@@ -79,7 +79,7 @@ export class BrowserActivityService {
         const tab = await browser.tabs.get(activeInfo.tabId);
 
         this.lastUrls.set(activeInfo.tabId, tab.url ?? "");
-        console.log("[BrowserActivity] TAB_CHANGED", {
+        console.log("[BrowserActivity] TAB_CHANGED1", {
 
             tabId: tab.id,
 

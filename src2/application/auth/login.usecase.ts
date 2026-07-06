@@ -5,12 +5,14 @@ import type {
 import { RuntimeMessageType } from "../../shared/runtime/messages";
 import { ApplicationState } from "../../background/application-state";
 import { TELEMETRY_DEFINITION_ID } from "../../config/config"
+import type { BrowserApiImpl } from "../../infrastructure/browser/impl/browser-api-impl";
 
 export class LoginUseCase {
 
     constructor(
         private readonly authRepository: AuthRepository,
-        private readonly applicationState: ApplicationState
+        private readonly applicationState: ApplicationState,
+        private readonly browserApi: BrowserApiImpl
     ) {}
 
     async execute(
@@ -25,8 +27,8 @@ export class LoginUseCase {
         this.applicationState.login(session);
         console.log("[Popup] Enviando LOGIN_SUCCESS");
         
-        chrome.runtime.sendMessage(
-
+        try{
+           const response = await this.browserApi.runtime.sendMessage(
             {
 
                 type: RuntimeMessageType.LOGIN_SUCCESS,
@@ -37,31 +39,13 @@ export class LoginUseCase {
 
                 telemetryDefinitionId: TELEMETRY_DEFINITION_ID
 
-            },
-
-            (response) => {
-
-                if (chrome.runtime.lastError) {
-
-                    console.error(
-
-                        "[Popup] Error:",
-
-                        chrome.runtime.lastError.message
-
-                    );
-
-                    return;
-
-                }
-
-                console.log("[Popup] Respuesta:", response);
-
             }
-
-        );
-
-        console.log("[Popup] Mensaje enviado");
+           )
+        
+        }catch (error) {
+            console.error("[Popup] Error:", error);
+        }
+        
     }
 
 }

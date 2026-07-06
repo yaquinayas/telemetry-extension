@@ -91,7 +91,7 @@ export class TrackingManager {
                     source: "Browser",
                     context: {
                         platform: navigator.platform,
-                        application: "Chrome"
+                        application: "Navegador"
                     }
                 }
             );

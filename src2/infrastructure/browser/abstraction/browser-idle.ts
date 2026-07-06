@@ -1,9 +1,13 @@
+import type { Idle } from "webextension-polyfill";
+
 export interface BrowserIdle {
 
     setDetectionInterval(seconds: number): void;
 
-    onStateChanged(
-        callback: (state: chrome.idle.IdleState) => void
+    addOnStateChangedListener(
+
+        listener: (newState: Idle.IdleState) => void
+
     ): void;
 
 }

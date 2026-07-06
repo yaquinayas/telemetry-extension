@@ -1,7 +1,7 @@
 
 .container {
-    width: 38em;
-    max-width: 97vw;
+    width: 450px;
+    max-width: 100%;
     margin: 0 auto;
 }
 /* Contenedor principal del formulario */

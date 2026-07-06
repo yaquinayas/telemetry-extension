@@ -10,7 +10,7 @@ export class BrowserApiImpl implements BrowserApi {
 
     tabs = new BrowserTabsImpl();
 
-  //  runtime = new BrowserRuntimeImpl();
+    runtime = new BrowserRuntimeImpl();
 
     idle = new BrowserIdleImpl();
 
