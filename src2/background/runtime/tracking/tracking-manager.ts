@@ -24,8 +24,8 @@ export class TrackingManager {
     private teacherId: string | null = null;
     
     private applicationName: string | null = null;
-
-
+   
+    
     constructor(
         private readonly activityTrackingApi: ActivityTrackingApi
     ) {
@@ -114,6 +114,7 @@ export class TrackingManager {
     private onActivity = (
         activity: BrowserActivity
     ): void => {
+        if(!this.tracking){return;}
         console.log("[Tracking] Evento recibido", activity);
         this.buffer.add(activity);
         console.log("[Tracking] Evento agregado al buffer");
@@ -183,5 +184,12 @@ export class TrackingManager {
         );
 
     }
+
+    async notifyUserAct():Promise<void>{
+        console.log("notify act user on tracking");
+        this.browserActivityService.notifyUserActivity();
+    } 
+
+    
 
 }

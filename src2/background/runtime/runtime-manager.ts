@@ -71,7 +71,7 @@ export class RuntimeManager {
     console.log("[Background] Registrando listener...");
 
     browserApi.runtime.addOnMessageListener((message) => {
-
+        
         console.log("[Background] Mensaje recibido", message);
 
         switch (message.type) {
@@ -95,6 +95,12 @@ export class RuntimeManager {
                 );
 
                 break;
+            case RuntimeMessageType.USER_ACTIVITY:
+                
+                void this.trackingManager.notifyUserAct();
+
+            break;
+            
         }
 
     });
