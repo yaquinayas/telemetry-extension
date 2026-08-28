@@ -5,3 +5,4 @@ export const config: PlasmoCSConfig = {
 }
 
 import "../src2/contents/activity-detector"
+import "../src2/contents/click-detector"

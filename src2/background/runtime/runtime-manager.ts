@@ -70,7 +70,7 @@ export class RuntimeManager {
 
     console.log("[Background] Registrando listener...");
 
-    browserApi.runtime.addOnMessageListener((message) => {
+    browserApi.runtime.addOnMessageListener((message, sender) => {
         
         console.log("[Background] Mensaje recibido", message);
 
@@ -99,7 +99,33 @@ export class RuntimeManager {
                 
                 void this.trackingManager.notifyUserAct();
 
-            break;
+                break;
+
+            case RuntimeMessageType.CLICK: {
+                const url = message.url || sender.tab?.url || "";
+                let domain: string | undefined;
+
+                try {
+                    domain = new URL(url).hostname;
+                } catch {
+                    domain = undefined;
+                }
+
+                this.trackingManager.recordActivity({
+                    event_type: "CLICK",
+                    occurred_at: message.occurredAt,
+                    tabId: sender.tab?.id,
+                    url,
+                    domain,
+                    application_name: "Chrome",
+                    metadata_json: {
+                        tag_name: message.tagName,
+                        classes: message.classes
+                    }
+                });
+
+                break;
+            }
             
         }
 

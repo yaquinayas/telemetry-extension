@@ -3,7 +3,8 @@ export enum RuntimeMessageType {
     LOGIN_SUCCESS = "LOGIN_SUCCESS",
     LOGOUT = "LOGOUT",
     RESTORE_SESSION="RESTORE_SESSION",
-    USER_ACTIVITY="USER_ACTIVITY"
+    USER_ACTIVITY="USER_ACTIVITY",
+    CLICK="CLICK"
 }
 
 export interface LoginSuccessMessage {
@@ -26,6 +27,15 @@ export interface LogoutMessage {
 export interface UserActivityMessage {
     type: RuntimeMessageType.USER_ACTIVITY;
 }
+export interface ClickMessage {
+    type: RuntimeMessageType.CLICK;
+    occurredAt: string;
+    url: string;
+    tagName: string;
+    classes: string[];
+}
 export type RuntimeMessage =
     | LoginSuccessMessage
-    | LogoutMessage;
+    | LogoutMessage
+    | UserActivityMessage
+    | ClickMessage;

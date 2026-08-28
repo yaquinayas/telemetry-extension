@@ -114,7 +114,14 @@ export class TrackingManager {
     private onActivity = (
         activity: BrowserActivity
     ): void => {
-        if(!this.tracking){return;}
+        this.recordActivity(activity);
+    };
+
+    recordActivity(activity: BrowserActivity): void {
+        if (!this.tracking) {
+            return;
+        }
+
         console.log("[Tracking] Evento recibido", activity);
         this.buffer.add(activity);
         console.log("[Tracking] Evento agregado al buffer");
@@ -127,7 +134,7 @@ export class TrackingManager {
             }
         );
 
-    };
+    }
 
     scheduleFlush(
         token: string,

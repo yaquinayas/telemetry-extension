@@ -2,7 +2,7 @@ import browser from "webextension-polyfill";
 import {IDLE_DETECTION_INTERVAL} from "../../../config/config";
 export interface BrowserActivity {
 
-    event_type: "TAB_CHANGED" | "URL_CHANGED" | "IDLE";
+    event_type: "TAB_CHANGED" | "URL_CHANGED" | "ACTIVE" | "IDLE" | "LOCKED" | "CLICK";
 
     occurred_at: string;
 
@@ -15,6 +15,8 @@ export interface BrowserActivity {
     idleState?: browser.Idle.IdleState;
 
     application_name?: string;
+
+    metadata_json?: Record<string, unknown>;
 
 }
 
@@ -171,10 +173,16 @@ export class BrowserActivityService {
     private onIdleChanged = (
         state: browser.Idle.IdleState
     ) => {
+        const eventType = state === "active"
+            ? "ACTIVE"
+            : state === "locked"
+                ? "LOCKED"
+                : "IDLE";
+
         console.log("[BrowserActivity] IDLE", state);
         this.onActivity({
 
-            event_type: state.toUpperCase(),
+            event_type: eventType,
 
             occurred_at: new Date().toISOString(),
 
