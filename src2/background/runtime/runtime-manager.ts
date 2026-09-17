@@ -3,7 +3,7 @@ import type { AuthSession } from "../../core/auth/models/auth-session";
 import { browserApi } from "../../infrastructure/browser/browser-api";
 import {RuntimeMessageType} from "../../shared/runtime/messages";
 import { TrackingManager } from "./tracking/tracking-manager";
-import { TELEMETRY_DEFINITION_ID } from "../../config/config";
+import { BROWSER_NAME, TELEMETRY_DEFINITION_ID } from "../../config/config";
 import { ApplicationState } from "../application-state";
 import { AuthRepositoryImpl } from "../../infrastructure/backend/repositories/auth.repository.impl";
 
@@ -117,7 +117,7 @@ export class RuntimeManager {
                     tabId: sender.tab?.id,
                     url,
                     domain,
-                    application_name: "Chrome",
+                    application_name: BROWSER_NAME,
                     metadata_json: {
                         tag_name: message.tagName,
                         classes: message.classes

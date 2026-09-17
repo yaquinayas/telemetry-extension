@@ -1,5 +1,5 @@
 import browser from "webextension-polyfill";
-import {IDLE_DETECTION_INTERVAL} from "../../../config/config";
+import { BROWSER_NAME, IDLE_DETECTION_INTERVAL } from "../../../config/config";
 export interface BrowserActivity {
 
     event_type: "TAB_CHANGED" | "URL_CHANGED" | "ACTIVE" | "IDLE" | "LOCKED" | "CLICK";
@@ -118,7 +118,7 @@ export class BrowserActivityService {
 
             domain: tab.url ? new URL(tab.url).hostname: "newtab",
 
-            application_name: "Chrome"
+            application_name: BROWSER_NAME
 
         });
 
@@ -164,7 +164,7 @@ export class BrowserActivityService {
 
             domain: new URL(tab.url).hostname,
 
-            application_name: "Chrome"
+            application_name: BROWSER_NAME
 
         });
 
@@ -188,7 +188,7 @@ export class BrowserActivityService {
 
             idleState: state,
 
-            application_name: "Chrome"
+            application_name: BROWSER_NAME
 
         });
 

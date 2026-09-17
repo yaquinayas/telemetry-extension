@@ -5,7 +5,7 @@ import { FlushScheduler } from "./flush-scheduler";
 
 import { ActivityTrackingApi } from "../../../infrastructure/backend/activity-tracking-api";
 
-import { FLUSH_INTERVAL, MAX_BATCH_EVENTS, MAX_BATCH_BYTES } from "../../../config/config";
+import { BROWSER_NAME, FLUSH_INTERVAL, MAX_BATCH_EVENTS, MAX_BATCH_BYTES } from "../../../config/config";
 
 export class TrackingManager {
 
@@ -56,7 +56,7 @@ export class TrackingManager {
                 source: "Browser",
                 context: {
                     platform: navigator.platform,
-                    application: "Chrome"
+                    application: BROWSER_NAME
                 }
             }
         );
@@ -66,7 +66,7 @@ export class TrackingManager {
         this.browserActivityService.start();
 
         this.tracking = true;
-        this.applicationName = "Chrome";
+        this.applicationName = BROWSER_NAME;
         console.info("[Tracking] Started");
 
     }
@@ -99,7 +99,7 @@ export class TrackingManager {
                         source: "Browser",
                         context: {
                             platform: navigator.platform,
-                            application: "Navegador"
+                            application: BROWSER_NAME
                         }
                     }
                 );

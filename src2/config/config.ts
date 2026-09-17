@@ -1,4 +1,15 @@
 export const NAME_APP = "TeacherApp";
+const browserPatterns: [string, RegExp][] = [
+    ["Edge", /Edg(?:e|A|iOS)?\//],
+    ["Opera", /OPR\/|Opera\/|OPiOS\//],
+    ["Firefox", /Firefox\/|FxiOS\//],
+    ["Chromium", /Chromium\//],
+    ["Chrome", /Chrome\/|CriOS\//],
+    ["Safari", /Safari\//]
+];
+export const BROWSER_NAME = browserPatterns.find(
+    ([, pattern]) => pattern.test(navigator.userAgent)
+)?.[0] ?? "Unknown";
 //flush interval to send events batch to backend in ms 30_000 -> 30 seg, 15min-> 900_000
 export const FLUSH_INTERVAL = 900_000;
 export const MAX_BATCH_EVENTS = 200;
@@ -12,4 +23,3 @@ export const TIME_DETECTION_NAV_SAFARI = 1000;
 //urls backend 192.168.1.2
 export const AUTH_BACKEND = "http://localhost:8080";
 export const TRACK_BACKEND = "http://localhost:8083";
-
