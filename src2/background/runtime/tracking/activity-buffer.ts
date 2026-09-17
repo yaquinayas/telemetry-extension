@@ -8,14 +8,12 @@ export class ActivityBuffer<T> {
 
     }
 
-    drain(): T[] {
+    peek(limit: number): T[] {
+        return this.events.slice(0, limit);
+    }
 
-        const copy = [...this.events];
-
-        this.events.length = 0;
-
-        return copy;
-
+    remove(count: number): void {
+        this.events.splice(0, count);
     }
 
     size(): number {

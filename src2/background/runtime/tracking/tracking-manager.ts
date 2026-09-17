@@ -5,7 +5,7 @@ import { FlushScheduler } from "./flush-scheduler";
 
 import { ActivityTrackingApi } from "../../../infrastructure/backend/activity-tracking-api";
 
-import {FLUSH_INTERVAL} from "../../../config/config";
+import { FLUSH_INTERVAL, MAX_BATCH_EVENTS, MAX_BATCH_BYTES } from "../../../config/config";
 
 export class TrackingManager {
 
@@ -16,6 +16,10 @@ export class TrackingManager {
     private readonly browserActivityService : BrowserActivityService;
 
     private tracking = false;
+
+    private flushPromise: Promise<void> | null = null;
+
+    private stopping = false;
 
     private telemetrySessionId: string | null = null;
 
@@ -77,25 +81,35 @@ export class TrackingManager {
             return;
         }
         
-        await this.flush();
-        console.log("telemetrySessionId...",this.telemetrySessionId);
-        console.log("teacherid..",this.teacherId);
-        if (this.telemetrySessionId) {
+        this.stopping = true;
+        this.browserActivityService.stop();
+        this.scheduler.cancel();
+        try {
+            await this.flush();
+            console.log("telemetrySessionId...",this.telemetrySessionId);
+            console.log("teacherid..",this.teacherId);
+            if (this.telemetrySessionId) {
 
-            await this.activityTrackingApi.completeSession(
-                token,
-                this.telemetrySessionId,
-                {
-                    teacher_id: this.teacherId,
-                    telemetry_definition_id: telemetryDefinitionId,
-                    source: "Browser",
-                    context: {
-                        platform: navigator.platform,
-                        application: "Navegador"
+                await this.activityTrackingApi.completeSession(
+                    token,
+                    this.telemetrySessionId,
+                    {
+                        teacher_id: this.teacherId,
+                        telemetry_definition_id: telemetryDefinitionId,
+                        source: "Browser",
+                        context: {
+                            platform: navigator.platform,
+                            application: "Navegador"
+                        }
                     }
-                }
-            );
+                );
 
+            }
+        } catch (error) {
+            this.stopping = false;
+            this.browserActivityService.start();
+            this.schedulePendingFlush();
+            throw error;
         }
         console.log("Deteniendo browser");
         this.browserActivityService.stop();
@@ -103,6 +117,7 @@ export class TrackingManager {
         this.scheduler.cancel();
 
         this.tracking = false;
+        this.stopping = false;
 
         this.telemetrySessionId = null;
 
@@ -118,78 +133,96 @@ export class TrackingManager {
     };
 
     recordActivity(activity: BrowserActivity): void {
-        if (!this.tracking) {
+        if (!this.tracking || this.stopping) {
             return;
         }
 
         console.log("[Tracking] Evento recibido", activity);
         this.buffer.add(activity);
         console.log("[Tracking] Evento agregado al buffer");
-        this.scheduler.schedule(
-            FLUSH_INTERVAL,
-            async () => {
-                console.log("[Tracking] Scheduler disparó flush");
-                await this.flush();
-
-            }
-        );
-
+        this.schedulePendingFlush();
+        const batch = this.nextBatch();
+        if (this.buffer.size() >= MAX_BATCH_EVENTS || batch.length < this.buffer.size()) {
+            void this.flush().catch(error => {
+                console.error("[Tracking] Error enviando batch:", error);
+            });
+        }
     }
 
     scheduleFlush(
         token: string,
         teacherId: string
     ): void {
+        this.schedulePendingFlush();
+    }
 
-        this.scheduler.schedule(
-            FLUSH_INTERVAL,
-            async () => {
-
-                await this.flush(
-                    //token,
-                    //teacherId
-                );
-
+    private schedulePendingFlush(): void {
+        if (this.buffer.isEmpty() || this.stopping) {
+            return;
+        }
+        this.scheduler.schedule(FLUSH_INTERVAL, async () => {
+            try {
+                await this.flush();
+            } catch (error) {
+                console.error("[Tracking] Error enviando batch:", error);
             }
-        );
+        });
+    }
 
+    private nextBatch(): BrowserActivity[] {
+        const events: BrowserActivity[] = [];
+        const encoder = new TextEncoder();
+        let bytes = encoder.encode(JSON.stringify({
+            teacher_id: this.teacherId,
+            events: []
+        })).byteLength;
+
+        for (const event of this.buffer.peek(MAX_BATCH_EVENTS)) {
+            const eventBytes = encoder.encode(JSON.stringify(event)).byteLength;
+            const totalBytes = bytes + eventBytes + (events.length > 0 ? 1 : 0);
+            if (totalBytes > MAX_BATCH_BYTES) {
+                break;
+            }
+            events.push(event);
+            bytes = totalBytes;
+        }
+        return events;
     }
 
     private async flush(): Promise<void> {
-        console.log("========== FLUSH ==========");
-
-        console.log("telemetrySessionId:", this.telemetrySessionId);
-
-        console.log("token:", !!this.token);
-
-        console.log("teacherId:", this.teacherId);
-        if (!this.telemetrySessionId) {
-            return;
-        }
-
-        if (!this.token) {
-            return;
-        }
-
-        if (!this.teacherId) {
-            return;
-        }
-
-        const events = this.buffer.drain();
-
-        if (events.length === 0) {
-            return;
-        }
-        console.log("[Tracking] Enviando batch al backend");
-        await this.activityTrackingApi.sendBatch(
-            this.token,
-            this.telemetrySessionId,
-            {
-                teacher_id: this.teacherId,
-                events
+        if (this.flushPromise) {
+            await this.flushPromise;
+            if (!this.buffer.isEmpty()) {
+                await this.flush();
             }
-        );
+            return;
+        }
+        if (!this.telemetrySessionId || !this.token || !this.teacherId || this.buffer.isEmpty()) {
+            return;
+        }
+        this.scheduler.cancel();
+        this.flushPromise = this.sendPendingBatches();
+        try {
+            await this.flushPromise;
+        } finally {
+            this.flushPromise = null;
+            this.schedulePendingFlush();
+        }
+    }
 
+    private async sendPendingBatches(): Promise<void> {
+        while (!this.buffer.isEmpty()) {
+            const events = this.nextBatch();
+            if (events.length === 0) {
+                throw new Error("Un evento excede el límite de 512 KiB del batch");
+            }
+            await this.activityTrackingApi.sendBatch(
+                this.token!,
+                this.telemetrySessionId!,
+                { teacher_id: this.teacherId, events }
+            );
+            this.buffer.remove(events.length);
+        }
     }
 
     async notifyUserAct():Promise<void>{
