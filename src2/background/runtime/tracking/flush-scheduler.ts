@@ -1,42 +1,44 @@
+import browser from "webextension-polyfill";
+
+const TRACKING_FLUSH_ALARM = "teacher-app-tracking-flush";
+
 export class FlushScheduler {
 
-    private timer: ReturnType<typeof setTimeout> | null = null;
+    constructor(
+        private readonly callback: () => Promise<void>
+    ) {
+        browser.alarms.onAlarm.addListener(this.onAlarm);
+    }
 
-    schedule(
-        delay: number,
-        callback: () => Promise<void>
-    ): void {
+    async schedule(delay: number): Promise<void> {
 
-        if (this.timer) {
+        const existingAlarm = await browser.alarms.get(TRACKING_FLUSH_ALARM);
+        if (existingAlarm) {
             return;
         }
 
-        this.timer = setTimeout(async () => {
-
-            this.timer = null;
-
-            await callback();
-
-        }, delay);
+        await browser.alarms.create(TRACKING_FLUSH_ALARM, {
+            when: Date.now() + delay
+        });
 
     }
 
-    cancel(): void {
+    async cancel(): Promise<void> {
+        await browser.alarms.clear(TRACKING_FLUSH_ALARM);
+    }
 
-        if (!this.timer) {
+    async isScheduled(): Promise<boolean> {
+        return Boolean(await browser.alarms.get(TRACKING_FLUSH_ALARM));
+    }
+
+    private onAlarm = (alarm: browser.Alarms.Alarm): void => {
+        if (alarm.name !== TRACKING_FLUSH_ALARM) {
             return;
         }
 
-        clearTimeout(this.timer);
-
-        this.timer = null;
-
-    }
-
-    isScheduled(): boolean {
-
-        return this.timer !== null;
-
-    }
+        void this.callback().catch(error => {
+            console.error("[Tracking] Error ejecutando alarma de envío:", error);
+        });
+    };
 
 }

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// esbuild es una dependencia transitiva fijada por el lockfile de Plasmo, pero
-// pnpm no la expone en node_modules porque no es una dependencia directa.
 import esbuild from "../node_modules/.pnpm/esbuild@0.18.20/node_modules/esbuild/lib/main.js";
 
 const { build } = esbuild;
@@ -12,6 +10,30 @@ globalThis.navigator ??= {
     userAgent: "Mozilla/5.0 Chrome/123 Safari/537.36"
 };
 
+const alarmState = {
+    alarms: new Map(),
+    listeners: new Set()
+};
+
+globalThis.__trackingBrowserMock = {
+    alarms: {
+        onAlarm: {
+            addListener(listener) {
+                alarmState.listeners.add(listener);
+            }
+        },
+        async get(name) {
+            return alarmState.alarms.get(name);
+        },
+        async create(name, info) {
+            alarmState.alarms.set(name, { name, scheduledTime: info.when });
+        },
+        async clear(name) {
+            return alarmState.alarms.delete(name);
+        }
+    }
+};
+
 const buildResult = await build({
     entryPoints: ["src2/background/runtime/tracking/tracking-manager.ts"],
     bundle: true,
@@ -19,14 +41,14 @@ const buildResult = await build({
     platform: "browser",
     write: false,
     plugins: [{
-        name: "browser-activity-service-test-double",
+        name: "tracking-test-doubles",
         setup(buildApi) {
             buildApi.onResolve(
                 { filter: /^\.\/browser-activity\.service$/ },
                 () => ({ path: "browser-activity.service", namespace: "test-double" })
             );
             buildApi.onLoad(
-                { filter: /.*/, namespace: "test-double" },
+                { filter: /^browser-activity\.service$/, namespace: "test-double" },
                 () => ({
                     loader: "js",
                     contents: `
@@ -39,6 +61,17 @@ const buildResult = await build({
                     `
                 })
             );
+            buildApi.onResolve(
+                { filter: /^webextension-polyfill$/ },
+                () => ({ path: "webextension-polyfill", namespace: "test-double" })
+            );
+            buildApi.onLoad(
+                { filter: /^webextension-polyfill$/, namespace: "test-double" },
+                () => ({
+                    loader: "js",
+                    contents: "export default globalThis.__trackingBrowserMock;"
+                })
+            );
         }
     }]
 });
@@ -47,40 +80,23 @@ const source = buildResult.outputFiles[0].text;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
 const { TrackingManager } = await import(moduleUrl);
 
-const originalSetTimeout = globalThis.setTimeout;
-const originalClearTimeout = globalThis.clearTimeout;
 console.log = () => {};
 console.info = () => {};
 console.error = () => {};
 
-function installFakeTimers() {
-    let nextId = 1;
-    const timers = new Map();
+function resetAlarms() {
+    alarmState.alarms.clear();
+    alarmState.listeners.clear();
+}
 
-    globalThis.setTimeout = (callback, delay) => {
-        const id = nextId++;
-        timers.set(id, { callback, delay });
-        return id;
-    };
-    globalThis.clearTimeout = id => timers.delete(id);
-
-    return {
-        count: () => timers.size,
-        delays: () => [...timers.values()].map(timer => timer.delay),
-        async runNext() {
-            const entry = timers.entries().next().value;
-            assert.ok(entry, "se esperaba un temporizador pendiente");
-            const [id, timer] = entry;
-            timers.delete(id);
-            await timer.callback();
-            await drainMicrotasks();
-        },
-        restore() {
-            timers.clear();
-            globalThis.setTimeout = originalSetTimeout;
-            globalThis.clearTimeout = originalClearTimeout;
-        }
-    };
+async function runTrackingAlarm() {
+    const alarm = alarmState.alarms.values().next().value;
+    assert.ok(alarm, "se esperaba una alarma pendiente");
+    alarmState.alarms.delete(alarm.name);
+    for (const listener of [...alarmState.listeners]) {
+        listener(alarm);
+    }
+    await drainMicrotasks();
 }
 
 function activity(index, padding = "") {
@@ -92,6 +108,25 @@ function activity(index, padding = "") {
     };
 }
 
+function createStorage() {
+    const values = new Map();
+    return {
+        values,
+        async get(key) {
+            return structuredClone(values.get(key) ?? null);
+        },
+        async set(key, value) {
+            values.set(key, structuredClone(value));
+        },
+        async remove(key) {
+            values.delete(key);
+        },
+        async clear() {
+            values.clear();
+        }
+    };
+}
+
 function createApi(options = {}) {
     const batches = [];
     let sessionNumber = 0;
@@ -100,12 +135,15 @@ function createApi(options = {}) {
     return {
         batches,
         completed: 0,
+        get sessionsStarted() {
+            return sessionNumber;
+        },
         async startSession() {
             sessionNumber += 1;
             return { session_id: `session-${sessionNumber}` };
         },
         async sendBatch(token, sessionId, request) {
-            batches.push({ token, sessionId, request });
+            batches.push(structuredClone({ token, sessionId, request }));
             if (failuresRemaining > 0) {
                 failuresRemaining -= 1;
                 throw new Error("fallo simulado del backend");
@@ -117,192 +155,166 @@ function createApi(options = {}) {
     };
 }
 
-async function createStartedManager(api = createApi()) {
-    const manager = new TrackingManager(api);
+async function createStartedManager(api = createApi(), storage = createStorage()) {
+    const manager = new TrackingManager(api, storage);
     await manager.start("token", "teacher", "definition");
-    return { manager, api };
+    return { manager, api, storage };
 }
 
 async function drainMicrotasks() {
-    for (let index = 0; index < 10; index += 1) {
+    for (let index = 0; index < 500; index += 1) {
         await Promise.resolve();
     }
 }
 
-test("envía los eventos al vencer los 15 minutos", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        manager.recordActivity(activity(1));
+async function settleManager(manager) {
+    await manager.operationChain;
+    await drainMicrotasks();
+}
 
-        assert.deepEqual(timers.delays(), [900_000]);
-        assert.equal(api.batches.length, 0);
-
-        await timers.runNext();
-
-        assert.equal(api.batches.length, 1);
-        assert.equal(api.batches[0].request.events.length, 1);
-        assert.equal(timers.count(), 0);
-    } finally {
-        timers.restore();
-    }
+test.beforeEach(() => {
+    resetAlarms();
 });
 
-test("el temporizador se cuenta desde el primer evento y no se reinicia", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager } = await createStartedManager();
-        manager.recordActivity(activity(1));
-        manager.recordActivity(activity(2));
-        manager.recordActivity(activity(3));
+test("persiste el evento antes de dejarlo pendiente para envío", async () => {
+    const { manager, storage } = await createStartedManager();
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
 
-        assert.equal(timers.count(), 1);
-        assert.deepEqual(timers.delays(), [900_000]);
-    } finally {
-        timers.restore();
-    }
+    const persisted = await storage.get("tracking-state:teacher");
+    assert.equal(persisted.events.length, 1);
+    assert.equal(persisted.events[0].metadata_json.index, 1);
+    assert.equal(alarmState.alarms.size, 1);
 });
 
-test("no envía inmediatamente con 199 eventos y sí con el evento 200", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        for (let index = 0; index < 199; index += 1) {
-            manager.recordActivity(activity(index));
-        }
-        await drainMicrotasks();
-        assert.equal(api.batches.length, 0);
+test("programa una alarma persistente para 15 minutos y envía al dispararse", async () => {
+    const { manager, api, storage } = await createStartedManager();
+    const before = Date.now();
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
 
-        manager.recordActivity(activity(199));
-        await drainMicrotasks();
+    const alarm = alarmState.alarms.values().next().value;
+    assert.ok(alarm.scheduledTime >= before + 900_000);
+    assert.equal(api.batches.length, 0);
 
-        assert.equal(api.batches.length, 1);
-        assert.equal(api.batches[0].request.events.length, 200);
-        assert.equal(timers.count(), 0);
-    } finally {
-        timers.restore();
-    }
+    await runTrackingAlarm();
+
+    assert.equal(api.batches.length, 1);
+    assert.equal(api.batches[0].request.events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.equal(alarmState.alarms.size, 0);
 });
 
-test("divide y envía inmediatamente cuando se alcanza el límite de 512 KiB", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        const padding = "x".repeat(300 * 1024);
-        manager.recordActivity(activity(1, padding));
-        manager.recordActivity(activity(2, padding));
-        await drainMicrotasks();
+test("no reinicia la alarma cuando llegan más eventos", async () => {
+    const { manager } = await createStartedManager();
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
+    const firstScheduledTime = alarmState.alarms.values().next().value.scheduledTime;
 
-        assert.equal(api.batches.length, 2);
-        assert.deepEqual(api.batches.map(batch => batch.request.events.length), [1, 1]);
-    } finally {
-        timers.restore();
-    }
+    manager.recordActivity(activity(2));
+    manager.recordActivity(activity(3));
+    await settleManager(manager);
+
+    assert.equal(alarmState.alarms.size, 1);
+    assert.equal(alarmState.alarms.values().next().value.scheduledTime, firstScheduledTime);
 });
 
-test("envía 400 eventos en dos lotes consecutivos sin perder eventos", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        for (let index = 0; index < 400; index += 1) {
-            manager.recordActivity(activity(index));
-        }
-        await drainMicrotasks();
-
-        assert.deepEqual(api.batches.map(batch => batch.request.events.length), [200, 200]);
-        assert.deepEqual(
-            api.batches.flatMap(batch => batch.request.events.map(event => event.metadata_json.index)),
-            Array.from({ length: 400 }, (_, index) => index)
-        );
-        // Los eventos 201..400 programan un timer mientras el primer envío está
-        // pendiente. Queda residual, pero al ejecutarse no duplica eventos.
-        assert.equal(timers.count(), 1);
-        await timers.runNext();
-        assert.equal(api.batches.length, 2);
-        assert.equal(timers.count(), 0);
-    } finally {
-        timers.restore();
+test("envía inmediatamente al persistir el evento número 200", async () => {
+    const { manager, api, storage } = await createStartedManager();
+    for (let index = 0; index < 200; index += 1) {
+        manager.recordActivity(activity(index));
     }
+    await settleManager(manager);
+
+    assert.equal(api.batches.length, 1);
+    assert.equal(api.batches[0].request.events.length, 200);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
 });
 
-test("un evento individual mayor de 512 KiB no se envía y queda para reintento", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        manager.recordActivity(activity(1, "x".repeat(513 * 1024)));
-        await drainMicrotasks();
+test("divide por 512 KiB y confirma cada lote en almacenamiento", async () => {
+    const { manager, api, storage } = await createStartedManager();
+    const padding = "x".repeat(300 * 1024);
+    manager.recordActivity(activity(1, padding));
+    manager.recordActivity(activity(2, padding));
+    await settleManager(manager);
 
-        assert.equal(api.batches.length, 0);
-        assert.equal(timers.count(), 1);
-
-        await timers.runNext();
-        assert.equal(api.batches.length, 0);
-        assert.equal(timers.count(), 1);
-    } finally {
-        timers.restore();
-    }
+    assert.deepEqual(api.batches.map(batch => batch.request.events.length), [1, 1]);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
 });
 
-test("conserva los eventos después de un error y los reintenta por temporizador", async () => {
-    const timers = installFakeTimers();
-    try {
-        const api = createApi({ failures: 1 });
-        const { manager } = await createStartedManager(api);
-        manager.recordActivity(activity(1));
-
-        await timers.runNext();
-        assert.equal(api.batches.length, 1);
-        assert.equal(timers.count(), 1);
-
-        await timers.runNext();
-        assert.equal(api.batches.length, 2);
-        assert.equal(api.batches[1].request.events.length, 1);
-        assert.equal(timers.count(), 0);
-    } finally {
-        timers.restore();
+test("envía 400 eventos en dos lotes completos, ordenados y sin temporizador residual", async () => {
+    const { manager, api } = await createStartedManager();
+    for (let index = 0; index < 400; index += 1) {
+        manager.recordActivity(activity(index));
     }
+    await settleManager(manager);
+
+    assert.deepEqual(api.batches.map(batch => batch.request.events.length), [200, 200]);
+    assert.deepEqual(
+        api.batches.flatMap(batch => batch.request.events.map(event => event.metadata_json.index)),
+        Array.from({ length: 400 }, (_, index) => index)
+    );
+    assert.equal(alarmState.alarms.size, 0);
 });
 
-test("cerrar sesión fuerza el envío pendiente antes de completar la sesión", async () => {
-    const timers = installFakeTimers();
-    try {
-        const { manager, api } = await createStartedManager();
-        manager.recordActivity(activity(1));
+test("mantiene persistidos los eventos si el backend falla y los reintenta", async () => {
+    const api = createApi({ failures: 1 });
+    const storage = createStorage();
+    const { manager } = await createStartedManager(api, storage);
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
 
-        await manager.stop("token", "teacher", "definition");
+    await runTrackingAlarm();
+    assert.equal(api.batches.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal(alarmState.alarms.size, 1);
 
-        assert.equal(api.batches.length, 1);
-        assert.equal(api.batches[0].request.events.length, 1);
-        assert.equal(api.completed, 1);
-        assert.equal(timers.count(), 0);
-    } finally {
-        timers.restore();
-    }
+    await runTrackingAlarm();
+    assert.equal(api.batches.length, 2);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
 });
 
-test("simula la terminación MV3: se pierden buffer y temporizador en memoria", async () => {
-    const timers = installFakeTimers();
-    try {
-        const api = createApi();
-        const firstWorker = await createStartedManager(api);
-        firstWorker.manager.recordActivity(activity(1));
-        assert.equal(api.batches.length, 0);
-        assert.equal(timers.count(), 1);
+test("un worker nuevo recupera y envía eventos persistidos sin abrir otra sesión", async () => {
+    const api = createApi({ failures: 1 });
+    const storage = createStorage();
+    const firstWorker = await createStartedManager(api, storage);
+    firstWorker.manager.recordActivity(activity(1));
+    await settleManager(firstWorker.manager);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
 
-        // El navegador termina el worker: no ejecuta stop() ni el callback pendiente.
-        timers.restore();
-        const restartedTimers = installFakeTimers();
-        try {
-            await createStartedManager(api);
-            await drainMicrotasks();
+    await runTrackingAlarm();
+    await settleManager(firstWorker.manager);
+    assert.equal(api.batches.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
 
-            assert.equal(api.batches.length, 0);
-            assert.equal(restartedTimers.count(), 0);
-        } finally {
-            restartedTimers.restore();
-        }
-    } finally {
-        globalThis.setTimeout = originalSetTimeout;
-        globalThis.clearTimeout = originalClearTimeout;
-    }
+    resetAlarms();
+    const secondWorker = await createStartedManager(api, storage);
+    await settleManager(secondWorker.manager);
+
+    assert.equal(api.sessionsStarted, 1);
+    assert.equal(api.batches.length, 2);
+    assert.equal(api.batches[1].request.events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+});
+
+test("cerrar sesión envía pendientes, completa la sesión y elimina su estado", async () => {
+    const { manager, api, storage } = await createStartedManager();
+    manager.recordActivity(activity(1));
+
+    await manager.stop("token", "teacher", "definition");
+
+    assert.equal(api.batches.length, 1);
+    assert.equal(api.completed, 1);
+    assert.equal(await storage.get("tracking-state:teacher"), null);
+    assert.equal(alarmState.alarms.size, 0);
+});
+
+test("un evento individual mayor de 512 KiB permanece persistido para diagnóstico y reintento", async () => {
+    const { manager, api, storage } = await createStartedManager();
+    manager.recordActivity(activity(1, "x".repeat(513 * 1024)));
+    await settleManager(manager);
+
+    assert.equal(api.batches.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal(alarmState.alarms.size, 1);
 });

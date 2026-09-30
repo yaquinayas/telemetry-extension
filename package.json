@@ -27,9 +27,11 @@
   },
   "manifest": {
     "permissions": [
+      "alarms",
       "idle",
       "storage",
-      "tabs"
+      "tabs",
+      "unlimitedStorage"
       
     ],
     "host_permissions": [

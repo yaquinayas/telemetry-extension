@@ -8,6 +8,10 @@ export class ActivityBuffer<T> {
 
     }
 
+    addAll(events: T[]): void {
+        this.events.push(...events);
+    }
+
     peek(limit: number): T[] {
         return this.events.slice(0, limit);
     }
@@ -26,6 +30,10 @@ export class ActivityBuffer<T> {
 
         return this.events.length === 0;
 
+    }
+
+    toArray(): T[] {
+        return [...this.events];
     }
 
 }

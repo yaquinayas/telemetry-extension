@@ -1,6 +1,6 @@
 import { ApplicationState } from "../../background/application-state";
 
-//import { browserApi } from "../browser/browser-api";
+import { browserApi } from "../browser/browser-api";
 
 import { BackendApi } from "../backend/backend-api";
 
@@ -31,6 +31,8 @@ export class BackgroundContainer {
 
     constructor() {
 
+        this.browserStorage = browserApi.storage;
+
         this.backendApi = new BackendApi(
             TRACK_BACKEND
         );
@@ -45,7 +47,8 @@ export class BackgroundContainer {
 
         this.trackingManager =
             new TrackingManager(
-                this.activityTrackingApi
+                this.activityTrackingApi,
+                this.browserStorage
             );
 
         this.runtimeManager =
