@@ -1,5 +1,20 @@
 import { BackendApi } from "./backend-api";
 
+export interface SendBatchRequest {
+    batch_id: string;
+    teacher_id: string;
+    events: unknown[];
+}
+
+export interface SendBatchResponse {
+    batch_id: string;
+    status: "processed" | "already_processed";
+    telemetry_session_id: string;
+    session_id: string;
+    teacher_id: string;
+    telemetry_definition_id: string;
+}
+
 export class ActivityTrackingApi {
 
     constructor(
@@ -22,11 +37,11 @@ export class ActivityTrackingApi {
     async sendBatch(
         token: string,
         telemetrySessionId: string,
-        request: unknown
-    ): Promise<void> {
+        request: SendBatchRequest
+    ): Promise<SendBatchResponse> {
         console.log("[HTTP] POST /events");
         console.log(request);
-        await this.api.post(
+        return this.api.post<SendBatchResponse>(
             `/telemetry_sessions/${telemetrySessionId}/events/batch`,
             request,
             token

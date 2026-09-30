@@ -1,0 +1,153 @@
+REQUERIMIENTOS PARA EL ENVIO BATCH DE TELEMETRIA DESDE LA EXTENSION
+
+1. Endpoint
+
+Metodo: POST
+Ruta: /telemetry_sessions/{session_id}/events/batch
+Content-Type: application/json
+
+Parametro de ruta:
+
+- session_id: UUID de una sesion de telemetria existente y activa.
+
+Actualmente este endpoint no exige el header Authorization.
+
+2. Cuerpo de la solicitud
+
+La extension debe enviar un objeto JSON con esta estructura:
+
+{
+  "batch_id": "94e16117-e6ed-4ea0-a683-9eedeb991764",
+  "teacher_id": "550e8400-e29b-41d4-a716-446655440000",
+  "events": [
+    {
+      "event_type": "WINDOW_ACTIVE",
+      "occurred_at": "2026-09-30T15:30:00Z",
+      "application_name": "Google Chrome",
+      "url": "https://example.com/course/1",
+      "domain": "example.com",
+      "metadata_json": {
+        "tab_id": 12
+      }
+    }
+  ]
+}
+
+Campos del batch:
+
+- batch_id: UUID obligatorio generado por la extension. Debe generarse una sola vez antes del primer intento de envio.
+- teacher_id: UUID obligatorio del docente asociado a la sesion.
+- events: arreglo obligatorio de eventos recolectados.
+
+Campos de cada evento:
+
+- event_type: string obligatorio que identifica el tipo de evento.
+- occurred_at: fecha y hora obligatoria en formato RFC 3339/ISO 8601, incluyendo zona horaria. Se recomienda UTC con sufijo Z.
+- application_name: string obligatorio con el nombre de la aplicacion o navegador que produjo el evento.
+- url: string opcional. Puede omitirse o enviarse como null.
+- domain: string opcional. Puede omitirse o enviarse como null.
+- metadata_json: objeto JSON opcional con informacion adicional. Puede omitirse o enviarse como null.
+
+El backend no valida actualmente un catalogo cerrado de valores para event_type. La extension debe mantener nombres consistentes para que las consultas y clasificaciones posteriores sean confiables.
+
+3. Idempotencia y almacenamiento local
+
+La extension debe cumplir las siguientes reglas:
+
+1. Generar un batch_id nuevo para cada paquete nuevo.
+2. Guardar localmente el batch completo antes de enviarlo.
+3. Conservar el mismo batch_id, los mismos eventos y el mismo orden durante todos los reintentos.
+4. No reutilizar el batch_id para otro paquete, otra sesion o contenido diferente.
+5. Eliminar el batch del almacenamiento local solamente después de recibir una respuesta HTTP exitosa.
+
+Si la extension no recibe respuesta por timeout, desconexion o cierre inesperado, debe reenviar exactamente el mismo batch con el mismo batch_id.
+
+La primera recepcion correcta inserta todos los eventos de forma atomica. Si falla cualquier insercion, el batch completo se revierte y puede reenviarse.
+
+4. Respuestas exitosas
+
+Primer procesamiento: HTTP 200
+
+{
+  "batch_id": "94e16117-e6ed-4ea0-a683-9eedeb991764",
+  "status": "processed",
+  "telemetry_session_id": "UUID",
+  "session_id": "UUID",
+  "teacher_id": "UUID",
+  "telemetry_definition_id": "UUID"
+}
+
+Reintento de un batch ya procesado: HTTP 200
+
+{
+  "batch_id": "94e16117-e6ed-4ea0-a683-9eedeb991764",
+  "status": "already_processed",
+  "telemetry_session_id": "UUID",
+  "session_id": "UUID",
+  "teacher_id": "UUID",
+  "telemetry_definition_id": "UUID"
+}
+
+La extension debe considerar processed y already_processed como confirmacion definitiva y eliminar el batch local.
+
+5. Conflicto de idempotencia
+
+Respuesta: HTTP 409 Conflict
+
+{
+  "error": "batch_id was already used with different content"
+}
+
+Esta respuesta indica que el batch_id ya fue registrado con otra sesion o con eventos diferentes. La extension no debe reemplazar automaticamente el batch_id y reenviar, porque eso podria duplicar eventos. Debe registrar el conflicto para diagnostico y conservar el paquete pendiente.
+
+6. Errores y reintentos
+
+- Error de red, timeout o ausencia de respuesta: reintentar el mismo batch_id y contenido.
+- HTTP 5xx: conservar el batch y reintentar posteriormente con el mismo batch_id.
+- HTTP 409: no hacer reintentos automaticos ni generar otro batch_id para el mismo contenido.
+- Solicitud JSON invalida: corregir el paquete antes de volver a enviarlo.
+
+Se recomienda aplicar espera incremental entre reintentos para evitar envios continuos durante una falla prolongada.
+
+7. Ejemplo de envio
+
+POST /telemetry_sessions/79af8289-d505-4304-9b06-29622518ba70/events/batch
+Content-Type: application/json
+
+{
+  "batch_id": "94e16117-e6ed-4ea0-a683-9eedeb991764",
+  "teacher_id": "550e8400-e29b-41d4-a716-446655440000",
+  "events": [
+    {
+      "event_type": "TAB_ACTIVE",
+      "occurred_at": "2026-09-30T15:30:00Z",
+      "application_name": "Telemetry Extension",
+      "url": "https://example.com/course/1",
+      "domain": "example.com",
+      "metadata_json": {
+        "window_id": 4,
+        "tab_id": 12
+      }
+    },
+    {
+      "event_type": "TAB_CLOSED",
+      "occurred_at": "2026-09-30T15:35:00Z",
+      "application_name": "Telemetry Extension",
+      "url": "https://example.com/course/1",
+      "domain": "example.com",
+      "metadata_json": {
+        "window_id": 4,
+        "tab_id": 12
+      }
+    }
+  ]
+}
+
+8. Secuencia esperada en la extension
+
+1. Recolectar eventos en memoria.
+2. Formar un batch y asignarle un UUID nuevo.
+3. Persistir localmente el batch completo.
+4. Enviarlo al endpoint asociado con session_id.
+5. Si la respuesta es processed o already_processed, eliminarlo del almacenamiento local.
+6. Si ocurre un error recuperable, conservarlo y reenviarlo sin modificar batch_id ni events.

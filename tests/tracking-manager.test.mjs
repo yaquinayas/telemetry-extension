@@ -35,7 +35,14 @@ globalThis.__trackingBrowserMock = {
 };
 
 const buildResult = await build({
-    entryPoints: ["src2/background/runtime/tracking/tracking-manager.ts"],
+    stdin: {
+        contents: `
+            export { TrackingManager } from "./src2/background/runtime/tracking/tracking-manager";
+            export { HttpError } from "./src2/infrastructure/backend/backend-api";
+        `,
+        resolveDir: process.cwd(),
+        sourcefile: "tracking-test-entry.ts"
+    },
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -78,7 +85,7 @@ const buildResult = await build({
 
 const source = buildResult.outputFiles[0].text;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
-const { TrackingManager } = await import(moduleUrl);
+const { HttpError, TrackingManager } = await import(moduleUrl);
 
 console.log = () => {};
 console.info = () => {};
@@ -131,6 +138,8 @@ function createApi(options = {}) {
     const batches = [];
     let sessionNumber = 0;
     let failuresRemaining = options.failures ?? 0;
+    let conflictsRemaining = options.conflicts ?? 0;
+    const statuses = [...(options.statuses ?? [])];
 
     return {
         batches,
@@ -144,10 +153,23 @@ function createApi(options = {}) {
         },
         async sendBatch(token, sessionId, request) {
             batches.push(structuredClone({ token, sessionId, request }));
+            await options.onSend?.(request);
             if (failuresRemaining > 0) {
                 failuresRemaining -= 1;
                 throw new Error("fallo simulado del backend");
             }
+            if (conflictsRemaining > 0) {
+                conflictsRemaining -= 1;
+                throw new HttpError(409, "batch_id was already used with different content");
+            }
+            return {
+                batch_id: request.batch_id,
+                status: statuses.shift() ?? "processed",
+                telemetry_session_id: sessionId,
+                session_id: sessionId,
+                teacher_id: request.teacher_id,
+                telemetry_definition_id: "definition"
+            };
         },
         async completeSession() {
             this.completed += 1;
@@ -182,8 +204,10 @@ test("persiste el evento antes de dejarlo pendiente para envío", async () => {
     await settleManager(manager);
 
     const persisted = await storage.get("tracking-state:teacher");
-    assert.equal(persisted.events.length, 1);
-    assert.equal(persisted.events[0].metadata_json.index, 1);
+    assert.equal(persisted.version, 2);
+    assert.equal(persisted.pendingEvents.length, 1);
+    assert.equal(persisted.pendingEvents[0].metadata_json.index, 1);
+    assert.equal(persisted.pendingBatches.length, 0);
     assert.equal(alarmState.alarms.size, 1);
 });
 
@@ -201,7 +225,8 @@ test("programa una alarma persistente para 15 minutos y envía al dispararse", a
 
     assert.equal(api.batches.length, 1);
     assert.equal(api.batches[0].request.events.length, 1);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingEvents.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
     assert.equal(alarmState.alarms.size, 0);
 });
 
@@ -227,8 +252,10 @@ test("envía inmediatamente al persistir el evento número 200", async () => {
     await settleManager(manager);
 
     assert.equal(api.batches.length, 1);
+    assert.match(api.batches[0].request.batch_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     assert.equal(api.batches[0].request.events.length, 200);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingEvents.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
 });
 
 test("divide por 512 KiB y confirma cada lote en almacenamiento", async () => {
@@ -239,7 +266,7 @@ test("divide por 512 KiB y confirma cada lote en almacenamiento", async () => {
     await settleManager(manager);
 
     assert.deepEqual(api.batches.map(batch => batch.request.events.length), [1, 1]);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
 });
 
 test("envía 400 eventos en dos lotes completos, ordenados y sin temporizador residual", async () => {
@@ -266,12 +293,64 @@ test("mantiene persistidos los eventos si el backend falla y los reintenta", asy
 
     await runTrackingAlarm();
     assert.equal(api.batches.length, 1);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 1);
     assert.equal(alarmState.alarms.size, 1);
 
     await runTrackingAlarm();
     assert.equal(api.batches.length, 2);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.deepEqual(api.batches[1].request, api.batches[0].request);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
+});
+
+test("persiste el batch completo antes del primer intento de envío", async () => {
+    const storage = createStorage();
+    let stateObservedDuringSend;
+    const api = createApi({
+        async onSend() {
+            stateObservedDuringSend = await storage.get("tracking-state:teacher");
+        }
+    });
+    const { manager } = await createStartedManager(api, storage);
+    for (let index = 0; index < 200; index += 1) {
+        manager.recordActivity(activity(index));
+    }
+    await settleManager(manager);
+
+    assert.equal(stateObservedDuringSend.pendingEvents.length, 0);
+    assert.equal(stateObservedDuringSend.pendingBatches.length, 1);
+    assert.equal(stateObservedDuringSend.pendingBatches[0].events.length, 200);
+    assert.equal(stateObservedDuringSend.pendingBatches[0].status, "pending");
+    assert.equal(stateObservedDuringSend.pendingBatches[0].batchId, api.batches[0].request.batch_id);
+});
+
+test("acepta already_processed como confirmación definitiva", async () => {
+    const api = createApi({ statuses: ["already_processed"] });
+    const storage = createStorage();
+    const { manager } = await createStartedManager(api, storage);
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
+
+    await runTrackingAlarm();
+
+    assert.equal(api.batches.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
+});
+
+test("un conflicto 409 conserva el batch y desactiva su reintento automático", async () => {
+    const api = createApi({ conflicts: 1 });
+    const storage = createStorage();
+    const { manager } = await createStartedManager(api, storage);
+    manager.recordActivity(activity(1));
+    await settleManager(manager);
+
+    await runTrackingAlarm();
+
+    const state = await storage.get("tracking-state:teacher");
+    assert.equal(api.batches.length, 1);
+    assert.equal(state.pendingBatches.length, 1);
+    assert.equal(state.pendingBatches[0].status, "conflict");
+    assert.equal(state.pendingBatches[0].batchId, api.batches[0].request.batch_id);
+    assert.equal(alarmState.alarms.size, 0);
 });
 
 test("un worker nuevo recupera y envía eventos persistidos sin abrir otra sesión", async () => {
@@ -280,12 +359,12 @@ test("un worker nuevo recupera y envía eventos persistidos sin abrir otra sesi�
     const firstWorker = await createStartedManager(api, storage);
     firstWorker.manager.recordActivity(activity(1));
     await settleManager(firstWorker.manager);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingEvents.length, 1);
 
     await runTrackingAlarm();
     await settleManager(firstWorker.manager);
     assert.equal(api.batches.length, 1);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 1);
 
     resetAlarms();
     const secondWorker = await createStartedManager(api, storage);
@@ -293,8 +372,30 @@ test("un worker nuevo recupera y envía eventos persistidos sin abrir otra sesi�
 
     assert.equal(api.sessionsStarted, 1);
     assert.equal(api.batches.length, 2);
+    assert.deepEqual(api.batches[1].request, api.batches[0].request);
     assert.equal(api.batches[1].request.events.length, 1);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 0);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingBatches.length, 0);
+});
+
+test("migra estado versión 1 y envía sus eventos con un batch id nuevo", async () => {
+    const api = createApi();
+    const storage = createStorage();
+    await storage.set("tracking-state:teacher", {
+        version: 1,
+        telemetrySessionId: "legacy-session",
+        teacherId: "teacher",
+        telemetryDefinitionId: "definition",
+        events: [activity(1)]
+    });
+
+    const { manager } = await createStartedManager(api, storage);
+    await settleManager(manager);
+
+    assert.equal(api.sessionsStarted, 0);
+    assert.equal(api.batches.length, 1);
+    assert.equal(api.batches[0].sessionId, "legacy-session");
+    assert.ok(api.batches[0].request.batch_id);
+    assert.equal((await storage.get("tracking-state:teacher")).version, 2);
 });
 
 test("cerrar sesión envía pendientes, completa la sesión y elimina su estado", async () => {
@@ -315,6 +416,6 @@ test("un evento individual mayor de 512 KiB permanece persistido para diagnósti
     await settleManager(manager);
 
     assert.equal(api.batches.length, 0);
-    assert.equal((await storage.get("tracking-state:teacher")).events.length, 1);
+    assert.equal((await storage.get("tracking-state:teacher")).pendingEvents.length, 1);
     assert.equal(alarmState.alarms.size, 1);
 });

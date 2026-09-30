@@ -62,9 +62,7 @@ export class BackendApi {
 
             const message = await response.text();
             console.error("[HTTP ERROR BODY]", message);
-            throw new Error(
-                `${response.status} ${message}`
-            );
+            throw new HttpError(response.status, message);
 
         }
 
@@ -72,4 +70,14 @@ export class BackendApi {
 
     }
 
+}
+
+export class HttpError extends Error {
+    constructor(
+        public readonly status: number,
+        public readonly responseBody: string
+    ) {
+        super(`${status} ${responseBody}`);
+        this.name = "HttpError";
+    }
 }

@@ -19,3 +19,13 @@
 - Los eventos se eliminan del almacenamiento únicamente después de que el backend confirma el lote. Ante un error se conservan y se vuelve a programar la alarma.
 - La garantía cliente es de entrega al menos una vez. Si el backend confirma y el worker termina antes de persistir la eliminación, el lote puede reenviarse. Una garantía sin duplicados requiere una clave idempotente aceptada por el backend.
 - El cierre de sesión elimina el estado persistido únicamente después de enviar los eventos y completar exitosamente la sesión.
+
+## 2026-09-30 - Idempotencia de batches de telemetría
+
+- Se adopta el contrato documentado en `teleRequireExt.txt`: cada batch incluye un `batch_id` UUID generado por la extensión.
+- El estado persistido evoluciona a versión 2 y separa eventos todavía no empaquetados de batches inmutables pendientes o en conflicto.
+- Un batch completo se persiste antes del primer POST. Todos los reintentos conservan el mismo `batch_id`, contenido y orden.
+- Las respuestas `processed` y `already_processed` son confirmaciones definitivas y permiten eliminar el batch local.
+- HTTP 409 marca el batch como `conflict`, lo conserva para diagnóstico y desactiva su reintento automático. La sesión no puede completarse mientras exista ese conflicto.
+- Los estados versión 1 se migran automáticamente: sus eventos se conservan y se empaquetan con un UUID nuevo antes de enviarse.
+- Con idempotencia del backend, la entrega al menos una vez del cliente deja de producir eventos duplicados durante la ventana entre confirmación HTTP y actualización del almacenamiento local.
